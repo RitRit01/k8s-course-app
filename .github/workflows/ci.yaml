@@ -8,11 +8,14 @@ permissions:
   contents: write
   packages: write
   id-token: write
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build
         run: |
           IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/k8s-course-app
@@ -27,3 +30,10 @@ jobs:
           trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed $IMAGE:$TAG
       - name: Push
         run: docker push $IMAGE:$TAG
+      - name: Sign
+        run: |
+          curl -sSfLo cosign https://github.com/sigstore/cosign/releases/latest/download/cosign-linux-amd64
+          sudo install cosign /usr/local/bin/
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' $IMAGE:$TAG)
+          echo "Signing $DIGEST"
+          cosign sign --yes $DIGEST
